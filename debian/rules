@@ -1,0 +1,125 @@
+#!/usr/bin/make -f
+#
+# Built from upstream's source entirely offline: the source and every
+# dependency (vendor/) arrive as the orig tarball and its component, fetched
+# and verified against Go's checksum database by debian/orig-source.sh.
+#
+# WHAT THIS BUILDS IS NOT A PROGRAM. It is an OpenBao external secrets engine:
+# a binary the server execs and speaks go-plugin's gRPC to over a pipe. Run
+# from a shell it prints "This binary is a plugin. These are not meant to be
+# executed directly." and exits non-zero, which is why the self-test below
+# asserts that refusal rather than asking it for a version.
+#
+# THE TOOLCHAIN IS A FLOOR, NOT A PREFERENCE. Upstream's go.mod says
+# "go 1.27.5" and the toolchain enforces it: against Ubuntu's 1.27.1 every
+# command refuses, "go mod download" included. See debian/control, which names
+# the one package on the fleet that satisfies it and is read back here.
+#
+# THE VERSION STRING IS FILLED IN BY HAND, because a module zip has no VCS
+# metadata. Left alone, the plugin's own "info" endpoint reports empty strings
+# for every build field - which is worse than useless on a credential-minting
+# engine, where knowing exactly which build is loaded is the point. The commit
+# is the real one, recorded by debian/orig-source.sh from the module proxy's
+# Origin field.
+
+include /usr/share/dpkg/architecture.mk
+include /usr/share/dpkg/pkg-info.mk
+
+# Never the host's default Go either: GOTOOLCHAIN=local and GOPROXY=off below
+# see to that.
+GO_MM := $(shell grep -oE '\bgolang-1\.[0-9]+' debian/control | head -1 | sed 's/^golang-//')
+export GOROOT := /usr/lib/go-$(GO_MM)
+export PATH := $(GOROOT)/bin:$(PATH)
+export GOTOOLCHAIN := local
+export GOPROXY := off
+export GOFLAGS := -mod=vendor -trimpath -buildvcs=false
+export CGO_ENABLED := 0
+export GOCACHE := $(CURDIR)/debian/gocache
+export GOPATH := $(CURDIR)/debian/gopath
+
+# WHERE THE SERVER LOADS IT FROM. /usr/lib and NOT /opt, which is where
+# openbao_plugin_directory pointed when this package did not exist: policy
+# 9.1.1 forbids a package installing into /opt, and lintian makes that an
+# error (dir-or-file-in-opt), so a package shipping there could not pass the
+# gate this repository runs. roles/openbao in bobbalisa_public names this very
+# path.
+PLUGIN_DIR = /usr/lib/openbao/plugins
+PLUGIN = openbao-plugin-secrets-github
+
+V = $(DEB_VERSION_UPSTREAM)
+COMMIT := $(shell cat debian/upstream/commit)
+# Dated from debian/changelog, so two builds of the same source agree.
+DATE := $(shell date -u -d "@$(SOURCE_DATE_EPOCH)" +%Y-%m-%dT%H:%M:%SZ)
+MODULE = github.com/rknightion/openbao-plugin-secrets-github
+PROM = github.com/prometheus/common/version
+DOCS = https://github.com/rknightion/openbao-plugin-secrets-github
+
+# ON ONE LINE DELIBERATELY. A backslash-newline inside a recipe's single
+# quotes reaches the shell as a literal backslash and newline, which go would
+# pass to the linker as part of a symbol name.
+#
+# TWO PACKAGES ARE STAMPED, not one. The build fields the plugin reports come
+# from prometheus/common/version, which it imports; project_name and
+# project_docs are its own package-level variables. Both are read by the
+# "info" endpoint - see github/path_info.go - and both are empty unless set
+# here. build_branch and build_user are deliberately left empty: there is no
+# branch, and naming a build user would put this machine in the binary.
+LDFLAGS = -s -w -X $(PROM).Version=$(V) -X $(PROM).Revision=$(COMMIT) -X $(PROM).BuildDate=$(DATE) -X $(MODULE)/github.projectName=$(PLUGIN) -X $(MODULE)/github.projectDocs=$(DOCS)
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	go version
+	test -n "$(COMMIT)" \
+	  || { echo "debian/upstream/commit is empty; see debian/orig-source.sh" >&2; exit 1; }
+	mkdir -p debian/staged
+	go build -ldflags='$(LDFLAGS)' -o debian/staged/$(PLUGIN) .
+
+override_dh_auto_install:
+	install -D -m 0755 debian/staged/$(PLUGIN) \
+	    debian/$(PLUGIN)$(PLUGIN_DIR)/$(PLUGIN)
+
+override_dh_auto_test:
+	# THAT IT IS A PLUGIN AND SAYS SO. go-plugin refuses a direct run,
+	# which is the only behaviour this binary has outside a server. A build
+	# that produced something else entirely - a shell script, an empty file,
+	# a binary for another architecture - fails here rather than at the
+	# moment OpenBao tries to load it.
+	#
+	# The exit status is NOT the test: go-plugin exits non-zero on this
+	# path, so "|| true" is correct and the message is what is checked.
+	set -e; \
+	out="$$(./debian/staged/$(PLUGIN) 2>&1 || true)"; \
+	case "$$out" in \
+	  *"not meant to be executed directly"*) \
+	    echo "self-test: the binary identifies itself as a plugin" ;; \
+	  *) echo "FATAL: the built binary did not refuse a direct run." >&2; \
+	     echo "       got: $$out" >&2; exit 1 ;; \
+	esac
+	# AND THAT IT IS STATICALLY LINKED, which CGO_ENABLED=0 above is meant
+	# to guarantee. A dynamically linked plugin would resolve its libraries
+	# against whatever the server host carries, and dh_shlibdeps is
+	# disabled below on the strength of this.
+	set -e; \
+	if file ./debian/staged/$(PLUGIN) | grep -q 'dynamically linked'; then \
+	  echo "FATAL: dynamically linked; CGO_ENABLED=0 did not hold" >&2; \
+	  exit 1; \
+	fi; \
+	echo "self-test: statically linked"
+
+# Not dh_auto_clean: it would run upstream's own tooling, which is for a
+# development tree and not this one.
+override_dh_auto_clean:
+	$(RM) -r debian/staged debian/gocache debian/gopath
+
+# Statically linked: nothing dynamic to scan, and leaving this on would leave
+# $${shlibs:Depends} unresolved and emit an empty Depends field.
+override_dh_shlibdeps:
+
+# Built with -s -w, so there is nothing left to strip or compress.
+override_dh_strip:
+
+override_dh_dwz:

@@ -1,0 +1,51 @@
+# UPSTREAM'S PAYLOAD, fetched and verified by debian/orig-source.sh rather
+# than committed. These are the top-level entries of the Go module as the
+# proxy serves it, listed from the v0.2.1 zip rather than guessed, plus the
+# vendor/ component beside it.
+#
+# README.md AND LICENSE ARE NOT LISTED, because this repository tracks its own
+# and upstream ships files of those names too. Unpacking the payload over the
+# checkout therefore overwrites them, which is why a local build should go
+# through .forgejo/build-check: it exports "git archive HEAD" into a temporary
+# directory and unpacks there, leaving the checkout alone. (Upstream's LICENSE
+# is the same Apache-2.0 text this repository carries, so that one overwrites
+# to no effect; README.md does not.)
+/.agents/
+/.editorconfig
+/.gitattributes
+/.github/
+/.golangci.yml
+/.grafana/
+/.release-please-manifest.json
+/.vended.json
+/AGENTS.md
+/CHANGELOG.md
+/CLAUDE.md
+/CONTRIBUTING.md
+/Containerfile
+/LOOP.md
+/NOTICE
+/dashboard.json
+/dashboard.png
+/docs.toml
+/docs/
+/github/
+/go.mod
+/go.sum
+/justfile
+/main.go
+/release-please-config.json
+/renovate.json
+/vault_github_plugin.png
+/vendor/
+
+# debhelper build products
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/staged/
+/debian/gocache/
+/debian/gopath/
+/debian/openbao-plugin-secrets-github/
+/debian/*.substvars
+/debian/*.debhelper.log

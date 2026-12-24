@@ -1,0 +1,63 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: openbao-plugin-secrets-github
+Upstream-Contact: https://github.com/rknightion/openbao-plugin-secrets-github/issues
+Source: https://github.com/rknightion/openbao-plugin-secrets-github
+Comment:
+ The source is taken from the Go module proxy rather than from a release
+ asset, and verified against sum.golang.org. See debian/orig-source.sh.
+ .
+ This fork carries the OpenBao SDK port of martinbaillie's original
+ vault-plugin-secrets-github, so the copyright below names both.
+
+Files: *
+Copyright:
+ 2020-2023 Martin Baillie <martin@baillie.id>
+ 2026 Rob Knight
+License: Apache-2.0
+
+Files: vendor/*
+Copyright: the respective upstream authors
+License: Apache-2.0 and BSD-3-clause and MIT and MPL-2.0
+Comment:
+ The vendored dependencies arrive as a separate orig component built by
+ debian/orig-source.sh, and are not shipped in any binary package: the
+ plugin is statically linked, so their code is present only as compiled
+ output. Each module keeps its own licence file inside that component.
+
+Files: debian/*
+Copyright: 2026 Robert August Vincent II <pillarsdotnet@gmail.com>
+License: Apache-2.0
+Comment: Licensed to match upstream, so the packaging can be sent upstream.
+
+License: Apache-2.0
+ Licensed under the Apache License, Version 2.0 (the "License"); you may not
+ use this file except in compliance with the License. You may obtain a copy
+ of the License at
+ .
+     http://www.apache.org/licenses/LICENSE-2.0
+ .
+ Unless required by applicable law or agreed to in writing, software
+ distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ License for the specific language governing permissions and limitations
+ under the License.
+ .
+ On a Debian system the full text is at
+ /usr/share/common-licenses/Apache-2.0.
+
+License: BSD-3-clause
+ Redistribution and use in source and binary forms, with or without
+ modification, are permitted provided that the conditions of the
+ three-clause BSD licence are met. The full text accompanies each module
+ inside the vendor component.
+
+License: MIT
+ Permission is hereby granted, free of charge, to any person obtaining a
+ copy of this software and associated documentation files to deal in the
+ software without restriction, subject to the conditions of the MIT licence.
+ The full text accompanies each module inside the vendor component.
+
+License: MPL-2.0
+ This Source Code Form is subject to the terms of the Mozilla Public
+ License, v. 2.0. On a Debian system the full text is at
+ /usr/share/common-licenses/MPL-2.0.

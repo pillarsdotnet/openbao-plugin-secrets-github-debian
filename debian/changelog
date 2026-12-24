@@ -1,0 +1,30 @@
+openbao-plugin-secrets-github (0.2.1-1) unstable; urgency=medium
+
+  * Initial release, packaging upstream 0.2.1 for this estate's registry.
+  * This replaces nothing: no Debian or Ubuntu series carries an OpenBao
+    package at all, let alone a plugin for one, so every path this owns is
+    unclaimed.
+  * Built from source rather than from upstream's release binary or its OCI
+    image, and deliberately not fetched by OpenBao itself. OpenBao 2.7 can
+    pull a plugin from an OCI registry at boot; that is the dependency on
+    ghcr.io the trivy mirror was built to remove, so this arrives as a
+    package from this estate's own registry like every other binary,
+    verified against Go's checksum database on the way in.
+  * Built with golang-1.27 from this estate's own registry and not the
+    archive's. That is a floor rather than a preference: upstream's go.mod
+    says "go 1.27.5" and the toolchain enforces it, so against Ubuntu's
+    1.27.1 every command refuses outright - "go mod download" included.
+  * Installed into /usr/lib/openbao/plugins and NOT registered in the plugin
+    catalog. Registration needs a token that reaches sys/plugins/catalog, and
+    a token able to register one binary is able to register any binary, so it
+    stays a by-hand step beside "operator init". See README.md.
+  * Not /opt/openbao/plugins, which is where openbao_plugin_directory pointed
+    before this package existed: policy 9.1.1 forbids a package installing
+    into /opt and lintian makes it an error, so a package shipping there
+    could not pass this repository's own gate.
+  * The module path is rknightion's fork, which carries the OpenBao SDK port
+    of martinbaillie's original. Its v1.x and v2.x tags belong to that
+    original and are NOT newer releases of this, so debian/watch matches only
+    tags beginning 0.
+
+ -- Robert August Vincent II <pillarsdotnet@gmail.com>  Thu, 24 Dec 2026 09:30:00 -0500

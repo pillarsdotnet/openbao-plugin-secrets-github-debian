@@ -1,0 +1,56 @@
+#!/bin/sh
+# Check that the installed plugin is where OpenBao will look for it, that it
+# is the kind of file the server can exec, and that it refuses a direct run.
+#
+# WHY NOT "LOAD IT INTO A SERVER". That would need an OpenBao instance, an
+# initialised store, an unseal and a root token, none of which an autopkgtest
+# has or should have. What can be checked here is everything up to the exec:
+# the path, the mode, the architecture and the handshake refusal. The one
+# thing left untested is the catalog registration, which is a by-hand step on
+# purpose - see README.md.
+set -eu
+
+dir=/usr/lib/openbao/plugins
+plugin="$dir/openbao-plugin-secrets-github"
+
+test -d "$dir" || { echo "FATAL: $dir is missing" >&2; exit 1; }
+test -f "$plugin" || { echo "FATAL: $plugin is missing" >&2; exit 1; }
+test -x "$plugin" || { echo "FATAL: $plugin is not executable" >&2; exit 1; }
+
+# 0755 and root-owned. The server must be able to read and exec it and must
+# NOT be able to write it: a daemon that can rewrite the executables it loads
+# is one fewer step from a compromised daemon to a persistent one. See the
+# note on the directory in roles/openbao/tasks/main.yml.
+mode="$(stat -c '%a %U %G' "$plugin")"
+case "$mode" in
+  "755 root root") echo "ok: mode and ownership are $mode" ;;
+  *) echo "FATAL: expected '755 root root', got '$mode'" >&2; exit 1 ;;
+esac
+
+# THE REFUSAL IS THE TEST, not the exit status: go-plugin exits non-zero on a
+# direct run, so the status says nothing and the message says everything.
+out="$("$plugin" 2>&1 || true)"
+case "$out" in
+  *"not meant to be executed directly"*)
+    echo "ok: the installed plugin identifies itself as a plugin" ;;
+  *)
+    echo "FATAL: the installed plugin did not refuse a direct run." >&2
+    echo "       got: $out" >&2
+    exit 1 ;;
+esac
+
+# Statically linked, which is what lets this package declare no library
+# dependencies at all. A dynamically linked plugin would resolve against
+# whatever the server host happens to carry.
+if command -v file >/dev/null 2>&1; then
+  if file "$plugin" | grep -q 'dynamically linked'; then
+    echo "FATAL: the installed plugin is dynamically linked" >&2
+    exit 1
+  fi
+  echo "ok: statically linked"
+fi
+
+# AND THE CHECKSUM THE CATALOG WILL NEED, printed rather than asserted: it is
+# the value "bao plugin register -sha256=" takes, and reading it from the
+# installed file is the only way it cannot disagree with what is installed.
+echo "sha256: $(sha256sum "$plugin" | cut -d' ' -f1)"

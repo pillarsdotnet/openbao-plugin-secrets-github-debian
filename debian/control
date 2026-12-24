@@ -1,0 +1,64 @@
+Source: openbao-plugin-secrets-github
+Section: admin
+# NO Priority FIELD, because policy 4.7.3 stopped recommending one that only
+# repeats the default: with the field omitted the source priority is
+# "optional" and the binary packages inherit it.
+Maintainer: Robert August Vincent II <pillarsdotnet@gmail.com>
+Build-Depends:
+ debhelper-compat (= 13),
+# For debian/orig-source.sh, which fetches the source and every dependency
+# through Go's checksum database, and for the build itself. THIS VERSIONED
+# PACKAGE IS THE TOOLCHAIN, and this is the one place it is chosen: it comes
+# from this estate's own registry, built and published by the golang-toolchain
+# repository.
+#
+# 1.27 IS NOT A PREFERENCE HERE, IT IS A FLOOR. Upstream's go.mod carries
+# "go 1.27.5", which the toolchain enforces rather than advises: measured
+# 2026-12-24 against Ubuntu's golang-1.27-go 1.27.1-1, every "go build" and
+# even "go mod download" refuses outright with "requires go >= 1.27.5
+# (running go 1.27.1; GOTOOLCHAIN=local)". The archive's 1.27 therefore cannot
+# build this at all, and the estate's golang-1.27 1.27.5-1 is the only
+# toolchain on the fleet that can.
+#
+# THE NAME IS THE SERIES, NOT THE PATCH RELEASE, which is what makes Go's
+# security cadence survivable: 1.27.5 to 1.27.6 is a republish of that one
+# package and a rebuild here, with no change to this line. debian/rules and
+# debian/orig-source.sh both read the version back out of it, and
+# .forgejo/build-check configures that registry keyed off this very name.
+ golang-1.27,
+Standards-Version: 4.7.4
+Homepage: https://github.com/rknightion/openbao-plugin-secrets-github
+Rules-Requires-Root: no
+Vcs-Git: https://forgejo.bobbalisa.org/pillarsdotnet/openbao-plugin-secrets-github-debian.git
+Vcs-Browser: https://forgejo.bobbalisa.org/pillarsdotnet/openbao-plugin-secrets-github-debian
+
+# NO Conflicts OR Replaces. Neither Debian nor Ubuntu ships any OpenBao
+# package, let alone a plugin for one, so every path this owns is unclaimed.
+Package: openbao-plugin-secrets-github
+Architecture: amd64
+Multi-Arch: foreign
+Depends:
+ ${misc:Depends},
+# NOT Depends. The plugin is useless without a server, but it is not broken
+# without one either: a host can hold the package before the role that
+# configures the server has run, and an unsatisfiable dependency during a
+# converge is worse than a plugin sitting unused for a minute.
+Recommends: openbao
+Enhances: openbao
+Description: OpenBao secrets engine that mints GitHub App tokens
+ This external secrets engine answers a read with a GitHub App installation
+ token, minted on demand from the App's own private key. The key stays in
+ OpenBao; what a caller receives is a token that expires in an hour and that
+ carries only the permissions the named permission set asks for.
+ .
+ It exists here to replace per-repository deploy keys for pushing to GitHub.
+ A deploy key can never carry the workflows permission, so a mirror that
+ pushes a change under .github/workflows is refused; a GitHub App can carry
+ it. The engine is what keeps that capability short-lived rather than storing
+ a long-lived token as a secret.
+ .
+ The binary is installed into /usr/lib/openbao/plugins and is NOT registered
+ in the plugin catalog by this package. Registration needs a token that
+ reaches sys/plugins/catalog, and a token able to register one binary is able
+ to register any binary, so it is a deliberate by-hand step - see README.md
+ for the command and for where the checksum comes from.

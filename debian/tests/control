@@ -1,0 +1,8 @@
+# THE INSTALLED PACKAGE, not the build tree. debian/rules already self-tests
+# the staged binary; what this adds is that the paths survive packaging and
+# that the file is where roles/openbao expects it. .forgejo/build-check
+# runs this automatically when debian/tests exists.
+# NO Depends FIELD: autopkgtest already defaults it to "@", every binary
+# package this source builds, which is exactly the one wanted here.
+Test-Command: debian/tests/plugin-loads
+Restrictions: superficial, allow-stderr
