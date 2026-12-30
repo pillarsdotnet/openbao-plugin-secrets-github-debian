@@ -1,3 +1,9 @@
+openbao-plugin-secrets-github (0.2.4-1) unstable; urgency=medium
+
+  * New upstream release 0.2.4.
+
+ -- Robert August Vincent II <pillarsdotnet@gmail.com>  Tue, 29 Dec 2026 21:48:55 -0500
+
 openbao-plugin-secrets-github (0.2.1-1) unstable; urgency=medium
 
   * Initial release, packaging upstream 0.2.1 for this estate's registry.
