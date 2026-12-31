@@ -77,10 +77,28 @@ override_dh_auto_build:
 	  || { echo "debian/upstream/commit is empty; see debian/orig-source.sh" >&2; exit 1; }
 	mkdir -p debian/staged
 	go build -ldflags='$(LDFLAGS)' -o debian/staged/$(PLUGIN) .
+# THE DIGEST IS COMPUTED HERE AND SHIPPED, so the server configuration can
+# pin it without computing it on the very host it is meant to check, exactly
+# as the sibling seal package does. OpenBao records a sha256 for a plugin and
+# refuses to load a binary that does not match it.
+#
+# WITHOUT THIS THE MISMATCH IS INVISIBLE UNTIL A RESTART, and that cost a
+# day. An upgrade replaces the binary while the catalog still names the old
+# digest, and the already-loaded plugin process keeps serving, so everything
+# works. The next time the server starts it verifies and refuses, and the
+# mount comes up with no backend at all - "skipping initialization for nil
+# backend: path=github/" - which presents as a secret that has gone missing
+# rather than as a plugin that will not load. 0.2.4-1 landed on 2026-12-30
+# and the fault appeared when the host rebooted on 2026-12-31, five days
+# later. Shipping the digest means the registration step can read it from
+# the package instead of deriving it by hand on the host.
+	cd debian/staged && sha256sum $(PLUGIN) > $(PLUGIN).sha256
 
 override_dh_auto_install:
 	install -D -m 0755 debian/staged/$(PLUGIN) \
 	    debian/$(PLUGIN)$(PLUGIN_DIR)/$(PLUGIN)
+	install -D -m 0644 debian/staged/$(PLUGIN).sha256 \
+	    debian/$(PLUGIN)$(PLUGIN_DIR)/$(PLUGIN).sha256
 
 override_dh_auto_test:
 	# THAT IT IS A PLUGIN AND SAYS SO. go-plugin refuses a direct run,
@@ -109,6 +127,11 @@ override_dh_auto_test:
 	  exit 1; \
 	fi; \
 	echo "self-test: statically linked"
+	# AND THAT THE SHIPPED DIGEST DESCRIBES THE SHIPPED BINARY. A stale
+	# .sha256 would make the server refuse to load a plugin that is
+	# perfectly good, reporting a checksum mismatch rather than this.
+	set -e; cd debian/staged && sha256sum -c $(PLUGIN).sha256 >/dev/null \
+	  && echo "self-test: the shipped digest matches the shipped binary"
 
 # Not dh_auto_clean: it would run upstream's own tooling, which is for a
 # development tree and not this one.
